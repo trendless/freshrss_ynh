@@ -7,7 +7,7 @@ name = "FreshRSS"
 description.en = "RSS aggregator with a nice and mobile-friendly design"
 description.fr = "Agrégateur de flux RSS avec une interface adaptée au mobile"
 
-version = "2026.11.25~ynh1"
+version = "2026.11.29~ynh1"
 
 maintainers = [""]
 
@@ -58,8 +58,8 @@ ram.runtime = "50M"
     [resources.sources]
 
     [resources.sources.main]
-    url = "https://github.com/FreshRSS/FreshRSS/archive/cd2b92509a02fcf175ea276d89bb0d76fb87f576.tar.gz"
-    sha256 = "d14300a5ebf057f8ae2bf2ac486bead53408d40cab686c09f6c61646063508bc"
+    url = "https://github.com/FreshRSS/FreshRSS/archive/6048309573648aeae79c5ed7240348e2a78b592f.tar.gz"
+    sha256 = "f585f3d3bcf5370e1131472f8077fa61fb7e6528d6eceec0763ec9658dea4488"
     autoupdate.strategy = "latest_github_commit"
 
     [resources.system_user]
