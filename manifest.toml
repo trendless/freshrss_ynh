@@ -9,7 +9,7 @@ description.fr = "Agrégateur de flux RSS avec une interface adaptée au mobile"
 
 version = "2026.12.01~ynh1"
 
-maintainers = [""]
+maintainers = []
 
 [upstream]
 license = "AGPL-3.0-only"
