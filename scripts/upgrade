@@ -7,6 +7,20 @@
 source /usr/share/yunohost/helpers
 
 #=================================================
+# CUSTOM VARIABLES
+#=================================================
+
+keep="data/config.php data/users/ extensions/"
+for d in "$install_dir/p/themes"/*; do
+    [ -d "$d" ] || continue
+    name="$(basename "$d")"
+    case "$name" in
+        Alternative-Dark|Ansum|base-theme|Dark|Dark-pink|Flat|fonts|icons|Mapco|Nord|Origine|Origine-compact|Pafat|Swage) ;;
+        *) keep="$keep p/themes/$name" ;;
+    esac
+done
+
+#=================================================
 # ENSURE DOWNWARD COMPATIBILITY
 #=================================================
 ynh_script_progression "Ensuring downward compatibility..."
@@ -25,8 +39,7 @@ fi
 #=================================================
 ynh_script_progression "Upgrading source files..."
 
-# Download, check integrity, uncompress and patch the source from manifest.toml
-ynh_setup_source --dest_dir="$install_dir" --keep="data/config.php data/users/ extensions/" #--full_replace
+ynh_setup_source --dest_dir="$install_dir" --keep="$keep"
 
 #=================================================
 # REAPPLY SYSTEM CONFIGURATIONS
