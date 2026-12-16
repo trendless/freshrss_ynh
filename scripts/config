@@ -1,0 +1,211 @@
+#!/bin/bash
+
+#=================================================
+# IMPORT GENERIC HELPERS
+#=================================================
+
+source /usr/share/yunohost/helpers
+
+ynh_abort_if_errors
+
+#=================================================
+# CUSTOM VARIABLES
+#=================================================
+
+app_dir="${YNH_APP_BASEDIR:-/etc/yunohost/apps/$app}"
+
+# App setting holding the outcome of the last version check
+check_result_key="last_upgrade_check"
+
+#=================================================
+# GENERIC HELPERS
+#=================================================
+
+# The repository this package is installed from is read from the app settings,
+# which the install and upgrade scripts are in charge of defining. There is
+# deliberately no fallback: an upgrade must never be forced from a repository
+# other than the recorded one.
+_resolve_repo() {
+    repo="$(ynh_app_setting_get --key=repo)"
+
+    if [ -z "$repo" ]; then
+        ynh_die "The 'repo' app setting is not defined for $app. Define it with 'yunohost app setting $app repo -v <git url>', or press 'Apply' in this config panel."
+    fi
+}
+
+# Print the value of the `version` field of a manifest.toml
+_read_manifest_version() {
+    grep -E '^[[:space:]]*version[[:space:]]*=' "$1" 2>/dev/null |
+        head -n 1 |
+        sed -E 's/^[^"]*"([^"]*)".*$/\1/'
+}
+
+# Shallow clone the relevant branch of $repo into $1.
+# Sets $remote_branch and $remote_version, returns 1 if the repo can't be read.
+_fetch_remote_version() {
+    local dest_dir="$1"
+
+    # A missing or private repository makes git wait for credentials, which
+    # would block the whole config panel action.
+    export GIT_TERMINAL_PROMPT=0
+
+    # Accept the same urls as `yunohost app upgrade --url`: a repository url
+    # optionally suffixed with `/tree/<branch>`, gitlab's `/-/` included.
+    local url="${repo%/}"
+    url="${url//\/-\//\/}"
+    local branch=""
+    if [[ "$url" == *"/tree/"* ]]; then
+        branch="${url#*/tree/}"
+        url="${url%%/tree/*}"
+    fi
+
+    # Without an explicit branch, `git ls-remote --symref <url> HEAD` reports
+    # the branch HEAD points to, which is the default branch of the repository.
+    if [ -z "$branch" ]; then
+        branch="$(timeout 60 git ls-remote --symref "$url" HEAD 2>/dev/null |
+            awk '/^ref:/ { sub("^refs/heads/", "", $2); print $2; exit }')"
+    fi
+    remote_branch="$branch"
+
+    if [ -n "$branch" ]; then
+        timeout 600 git clone --quiet --depth=1 --single-branch --branch="$branch" "$url" "$dest_dir" >/dev/null 2>&1 ||
+            return 1
+    else
+        timeout 600 git clone --quiet --depth=1 "$url" "$dest_dir" >/dev/null 2>&1 ||
+            return 1
+        remote_branch="$(git -C "$dest_dir" rev-parse --abbrev-ref HEAD 2>/dev/null)" ||
+            return 1
+    fi
+
+    remote_version="$(_read_manifest_version "$dest_dir/manifest.toml")"
+
+    [ -n "$remote_version" ]
+}
+
+# usage: _store_check_result STATUS LOCAL_VERSION REMOTE_VERSION REMOTE_BRANCH
+#
+# The value must not contain any space, otherwise PyYAML wraps it over several
+# lines when saving settings.yml.
+_store_check_result() {
+    ynh_app_setting_set --key="$check_result_key" \
+        --value="$1|$2|$3|$4|$repo|$(date '+%Y-%m-%dT%H:%M:%S')"
+}
+
+#=================================================
+# SPECIFIC GETTERS FOR TOML SHORT KEY
+#=================================================
+
+# Render the outcome of the last version check as an alert in the config panel
+get__version_status() {
+    local result
+    result="$(ynh_app_setting_get --key="$check_result_key")"
+
+    if [ -z "$result" ]; then
+        cat << EOF
+style: info
+icon: question-circle
+ask:
+  en: "No version check has been run yet."
+  fr: "Aucune vérification de version n'a encore été lancée."
+EOF
+        return 0
+    fi
+
+    local status local_version remote_version remote_branch checked_repo checked_on
+    IFS='|' read -r status local_version remote_version remote_branch checked_repo checked_on <<< "$result"
+
+    # The stored timestamp is ISO 8601, without any space (see _store_check_result)
+    local checked_on_en="${checked_on/T/ at }"
+    local checked_on_fr="${checked_on/T/ à }"
+
+    local style icon message_en message_fr
+    case "$status" in
+        up_to_date)
+            style="success"
+            icon="check-circle"
+            message_en="Up to date: version $local_version, as published on the '$remote_branch' branch of $checked_repo (checked on $checked_on_en)."
+            message_fr="À jour : version $local_version, telle que publiée sur la branche '$remote_branch' de $checked_repo (vérifié le $checked_on_fr)."
+            ;;
+        newer_available)
+            style="warning"
+            icon="arrow-circle-up"
+            message_en="Version $remote_version is available on the '$remote_branch' branch of $checked_repo (installed: $local_version, checked on $checked_on_en)."
+            message_fr="La version $remote_version est disponible sur la branche '$remote_branch' de $checked_repo (installée : $local_version, vérifié le $checked_on_fr)."
+            ;;
+        local_ahead)
+            style="info"
+            icon="info-circle"
+            message_en="Installed version $local_version is ahead of the '$remote_branch' branch of $checked_repo ($remote_version, checked on $checked_on_en)."
+            message_fr="La version installée $local_version est en avance sur la branche '$remote_branch' de $checked_repo ($remote_version, vérifié le $checked_on_fr)."
+            ;;
+        *)
+            style="danger"
+            icon="exclamation-circle"
+            message_en="The last check could not read manifest.toml from $checked_repo (branch: ${remote_branch:-unknown}, checked on $checked_on_en)."
+            message_fr="La dernière vérification n'a pas pu lire manifest.toml depuis $checked_repo (branche : ${remote_branch:-inconnue}, vérifié le $checked_on_fr)."
+            ;;
+    esac
+
+    cat << EOF
+style: $style
+icon: $icon
+ask:
+  en: "$message_en"
+  fr: "$message_fr"
+EOF
+}
+
+#=================================================
+# SPECIFIC ACTIONS FOR TOML SHORT KEY
+#=================================================
+
+run__check_upgrade_button() {
+    local local_version tmp_dir status
+    _resolve_repo
+    local_version="$(_read_manifest_version "$app_dir/manifest.toml")"
+
+    ynh_print_info "Installed version ($app_dir/manifest.toml): $local_version"
+    ynh_print_info "Looking for a newer version in $repo..."
+
+    remote_branch=""
+    remote_version=""
+    tmp_dir="$(mktemp --directory)"
+
+    if _fetch_remote_version "$tmp_dir/repo"; then
+        ynh_print_info "Version on the '$remote_branch' branch: $remote_version"
+        if [ "$remote_version" == "$local_version" ]; then
+            status="up_to_date"
+            ynh_print_info "$app is up to date."
+        elif dpkg --compare-versions "$remote_version" gt "$local_version"; then
+            status="newer_available"
+            ynh_print_info "A newer version of this package is available: $local_version -> $remote_version"
+        else
+            status="local_ahead"
+            ynh_print_info "The installed version is ahead of the repository: $local_version -> $remote_version"
+        fi
+    else
+        status="check_failed"
+    fi
+
+    ynh_safe_rm "$tmp_dir"
+    _store_check_result "$status" "$local_version" "$remote_version" "$remote_branch"
+
+    if [ "$status" == "check_failed" ]; then
+        ynh_die "Could not read manifest.toml from $repo (branch: ${remote_branch:-default})."
+    fi
+}
+
+run__start_upgrade_button() {
+    _resolve_repo
+
+    ynh_print_info "Upgrading $app from $repo..."
+
+    # `app upgrade` deletes and recreates the directory this script lives in
+    # while it runs, which is safe: bash keeps reading the script from the
+    # unlinked inode it already opened.
+    yunohost app upgrade "$app" --force --url "$repo"
+}
+
+#=================================================
+
+ynh_app_config_run "$1"

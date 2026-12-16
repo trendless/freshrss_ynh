@@ -1,0 +1,53 @@
+version = "1.0"
+
+[upgrade]
+name.en = "Upgrade"
+name.fr = "Mise à jour"
+
+    [upgrade.repository]
+    name = "Package repository"
+
+        [upgrade.repository.repo]
+        ask.en = "Git repository of this YunoHost package"
+        ask.fr = "Dépôt Git de ce paquet YunoHost"
+        type = "string"
+        default = "https://github.com/trendless/freshrss_ynh"
+        example = "https://github.com/trendless/freshrss_ynh or https://github.com/trendless/freshrss_ynh/tree/testing"
+        help.en = "Both buttons below use this repository, read from the app settings: press 'Apply' before using them. Its default branch is used, unless `/tree/<branch>` is appended (GitLab's `/-/tree/<branch>` works too). The check compares the `version` of the installed `manifest.toml` with the one published on that branch, and the upgrade runs `yunohost app upgrade <app> --force --url <repo>`."
+        help.fr = "Les deux boutons ci-dessous utilisent ce dépôt, lu depuis les paramètres de l'application : cliquez sur « Appliquer » avant de les utiliser. Sa branche par défaut est utilisée, sauf si `/tree/<branche>` est ajouté (le `/-/tree/<branche>` de GitLab fonctionne aussi). La vérification compare la `version` du `manifest.toml` installé avec celle publiée sur cette branche, et la mise à jour lance `yunohost app upgrade <app> --force --url <repo>`."
+
+        [upgrade.repository.version_status]
+        type = "alert"
+        style = "info"
+        icon = "question-circle"
+        ask.en = "No version check has been run yet."
+        ask.fr = "Aucune vérification de version n'a encore été lancée."
+        bind = "null"
+
+
+    [upgrade.check_upgrade]
+    name = "Check for upgrade"
+
+        [upgrade.check_upgrade.check_upgrade_button]
+        ask.en = "Ready, set, check!"
+        ask.fr = "Prêts, feu, vérifier !"
+        type = "button"
+        style = "success"
+        icon = "refresh"
+        help.en = "Pressing this button will check for a newer version of this package in the repository above. The result stays displayed in this panel."
+        help.fr = "Ce bouton vérifie si une version plus récente de ce paquet est publiée dans le dépôt ci-dessus. Le résultat reste affiché dans ce panneau."
+        bind = "null"
+
+
+    [upgrade.start_upgrade]
+    name = "Start upgrade"
+
+        [upgrade.start_upgrade.start_upgrade_button]
+        ask.en = "Ready, set, upgrade!"
+        ask.fr = "Prêts, feu, améliorer !"
+        type = "button"
+        style = "warning"
+        icon = "arrow-circle-up"
+        help.en = "Pressing this button will upgrade this app from the repository above, even when both versions are identical. This takes a few minutes, during which the app is unavailable."
+        help.fr = "Ce bouton met à jour cette application depuis le dépôt ci-dessus, même si les deux versions sont identiques. L'opération prend quelques minutes, pendant lesquelles l'application est indisponible."
+        bind = "null"
