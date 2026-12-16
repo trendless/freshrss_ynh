@@ -37,7 +37,7 @@ ram.runtime = "50M"
 
     [install.path]
     type = "path"
-    default = "/rss"
+    default = "/"
 
     [install.init_main_permission]
     type = "group"
