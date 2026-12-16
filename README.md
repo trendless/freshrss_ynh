@@ -12,7 +12,7 @@ RSS aggregator with a nice and mobile-friendly design
 
 [![🌐 Official app website](https://img.shields.io/badge/Official_app_website-darkgreen?style=for-the-badge)](http://freshrss.org/)
 [![App Demo](https://img.shields.io/badge/App_Demo-blue?style=for-the-badge)](https://demo.freshrss.org)
-[![Version: 2026.12.14~ynh1](https://img.shields.io/badge/Version-2026.12.14-ynh1-rgb(18,138,11)?style=for-the-badge)](https://ci-apps.yunohost.org/ci/apps/freshrss/)
+[![Version: 1.31.0~ynh1](https://img.shields.io/badge/Version-2026.12.14~ynh1-rgb(18,138,11)?style=for-the-badge)](https://ci-apps.yunohost.org/ci/apps/freshrss/)
 
 ## Screenshots
 ![Screenshot of FreshRSS](https://github.com/FreshRSS/FreshRSS/raw/edge/docs/img/FreshRSS-screenshot.png)
