@@ -4,7 +4,7 @@ packaging_format = 2
 
 id = "freshrss"
 name = "FreshRSS"
-description.en = "RSS aggregator with a nice and mobile-friendly design"
+description.en = "Free, self-hostable news aggregator"
 description.fr = "Agrégateur de flux RSS avec une interface adaptée au mobile"
 
 version = "2026.12.15~ynh1"
